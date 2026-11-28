@@ -44,6 +44,14 @@
             القُرْآنُ الكَرِيمُ
         </h2>
         <p class="section-note">استمع للقرآن الكريم كاملاً واقرأ نصّه — اختر السورة والقارئ</p>
+        <a href="mushaf.html" class="mushaf-link">
+            <span class="ml-icon">📖</span>
+            <span class="ml-txt">
+                <strong>المصحف الشريف — تقليب الصفحات</strong>
+                <small>٦٠٤ صفحة بالرسم العثماني، انقر أي آية لسماع تلاوتها، ويحفظ مكان وصولك تلقائيًا</small>
+            </span>
+            <span class="ml-arrow">←</span>
+        </a>
         <div class="controls-row">
             <select id="reciterSelect"><option value="">جارٍ تحميل قائمة القراء...</option></select>
             <input class="search-box" id="surahSearch" placeholder="ابحث عن سورة...">
@@ -69,6 +77,7 @@
     </footer>
 </div>
 
+<script src="quran-data.js"></script>
 <script>
 const surahs = [
  "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -178,19 +187,24 @@ toggleBtn.addEventListener('click', ()=>{
   }
 });
 
+let textRequestId = 0;
 async function loadQuranText(num, name){
+  const myId = ++textRequestId;   // يتجاهل الردود المتأخرة إذا اختار المستخدم سورة أخرى
   textHeading.textContent = `سورة ${name}`;
   textStatus.textContent = 'جارٍ تحميل النص...';
   textAyahs.innerHTML = '';
   try{
-    const res = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
-    if(!res.ok) throw new Error('network');
-    const json = await res.json();
-    const ayahs = json.data.ayahs || [];
-    textAyahs.innerHTML = ayahs.map(a => `${a.text} <span class="ayah-num">${a.numberInSurah}</span>`).join(' ');
+    const surah = await QuranData.getSurah(Number(num));
+    if(myId !== textRequestId) return;
+    const basmala = surah.ayahs[0] && surah.ayahs[0].bas
+      ? '<div style="text-align:center; margin-bottom:10px;">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : '';
+    textAyahs.innerHTML = basmala + surah.ayahs.map(a => `${a.t} <span class="ayah-num">${QuranData.toAr(a.n)}</span>`).join(' ');
     textStatus.textContent = '';
   }catch(err){
-    textStatus.textContent = 'تعذر تحميل نص السورة حاليًا. تحقق من اتصالك بالإنترنت وحاول مجددًا.';
+    if(myId !== textRequestId) return;
+    textStatus.innerHTML = 'تعذر تحميل نص السورة حاليًا. <a href="#" id="retryText" style="color:var(--primary-color); font-weight:700;">إعادة المحاولة</a>';
+    const r = document.getElementById('retryText');
+    if(r) r.addEventListener('click', e => { e.preventDefault(); loadQuranText(num, name); });
   }
 }
 </script>

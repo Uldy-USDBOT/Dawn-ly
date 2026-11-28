@@ -1,8 +1,10 @@
-const CACHE_NAME = 'alfajr-dawnly-v4';
+const CACHE_NAME = 'alfajr-dawnly-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
   './quran.html',
+  './mushaf.html',
+  './quran-data.js',
   './hadith.html',
   './duas.html',
   './qa.html',
@@ -32,7 +34,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  const isRemoteApi = url.includes('api.aladhan.com') || url.includes('cdn.islamic.network') || url.includes('mp3quran.net');
+  const isRemoteApi = url.includes('api.aladhan.com') || url.includes('cdn.islamic.network') || url.includes('mp3quran.net') || url.includes('api.alquran.cloud');
   if (isRemoteApi) return; // let these go straight to network, no caching
 
   // HTML pages + CSS/JS: network-first. A stale cached copy of app.js or
