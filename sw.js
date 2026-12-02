@@ -1,69 +1,64 @@
-const CACHE_NAME = 'alfajr-dawnly-v5';
+// الفجر - Dawn.ly : Service Worker
+// - الصفحات و CSS و JS: الشبكة أولًا (مهلة 3 ثوانٍ) ثم النسخة المحفوظة، فلا تتأخر الصفحة على شبكة ضعيفة ولا تعلق نسخة قديمة
+// - بيانات المصحف والخط والأيقونات: النسخة المحفوظة أولًا (فورية ودون إنترنت)
+// - أي طلب لموقع آخر (الصوت، مواقيت الصلاة، ...) لا يتدخل فيه إطلاقًا
+const CACHE_NAME = 'alfajr-dawnly-v6';
 const CORE_ASSETS = [
-  './',
-  './index.html',
-  './quran.html',
-  './mushaf.html',
-  './quran-data.js',
-  './hadith.html',
-  './duas.html',
-  './qa.html',
-  './support.html',
-  './style.css',
-  './app.js',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './', './index.html', './quran.html', './mushaf.html', './quran-data.js',
+  './hadith.html', './duas.html', './qa.html', './support.html',
+  './style.css', './app.js', './manifest.json',
+  './icon-180.png', './icon-192.png', './icon-512.png',
+  './mushaf-data.json?v=2', './amiri-quran.woff2'
 ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(()=>{})
+    caches.open(CACHE_NAME).then((cache) =>
+      // كل ملف على حدة: غياب ملف واحد لا يُلغي حفظ البقية
+      Promise.all(CORE_ASSETS.map((u) => cache.add(u).catch(() => {})))
+    )
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  const url = event.request.url;
-  const isRemoteApi = url.includes('api.aladhan.com') || url.includes('cdn.islamic.network') || url.includes('mp3quran.net') || url.includes('api.alquran.cloud');
-  if (isRemoteApi) return; // let these go straight to network, no caching
+function networkWithTimeout(request, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    fetch(request).then((res) => { clearTimeout(timer); resolve(res); }, (err) => { clearTimeout(timer); reject(err); });
+  });
+}
 
-  // HTML pages + CSS/JS: network-first. A stale cached copy of app.js or
-  // style.css can silently break rendering/behavior sitewide, so these are
-  // treated with the same urgency as the HTML pages themselves.
-  const isCriticalAsset = event.request.mode === 'navigate'
-    || url.endsWith('.html') || url.endsWith('/')
-    || url.endsWith('.css') || url.endsWith('.js');
-  if (isCriticalAsset) {
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;          // طلبات المواقع الأخرى تمر مباشرة
+  if (req.headers.has('range')) return;                     // لا نعترض طلبات الصوت/الفيديو الجزئية
+
+  const isPage = req.mode === 'navigate' || /\.(html|css|js)$/.test(url.pathname) || url.pathname.endsWith('/');
+  if (isPage) {
     event.respondWith(
-      fetch(event.request)
+      networkWithTimeout(req, 3000)
         .then((res) => {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, copy)); }
           return res;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')))
     );
     return;
   }
 
-  // Truly static assets (icons, manifest): cache-first for speed, network fallback.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((res) => {
-        const resClone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
-        return res;
-      }).catch(() => cached);
-    })
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, copy)); }
+      return res;
+    }))
   );
 });
