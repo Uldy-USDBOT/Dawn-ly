@@ -2,7 +2,7 @@
 // - الصفحات و CSS و JS: الشبكة أولًا (مهلة 3 ثوانٍ) ثم النسخة المحفوظة، فلا تتأخر الصفحة على شبكة ضعيفة ولا تعلق نسخة قديمة
 // - بيانات المصحف والخط والأيقونات: النسخة المحفوظة أولًا (فورية ودون إنترنت)
 // - أي طلب لموقع آخر (الصوت، مواقيت الصلاة، ...) لا يتدخل فيه إطلاقًا
-const CACHE_NAME = 'alfajr-dawnly-v6';
+const CACHE_NAME = 'alfajr-dawnly-v7';
 const CORE_ASSETS = [
   './', './index.html', './quran.html', './mushaf.html', './quran-data.js',
   './hadith.html', './duas.html', './qa.html', './support.html',
